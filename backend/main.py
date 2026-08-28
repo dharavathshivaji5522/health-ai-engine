@@ -209,3 +209,12 @@ if os.path.exists(frontend_dist):
             return FileResponse(index_file)
         return JSONResponse(status_code=404, content={"message": "Frontend build not found"})
 
+
+if __name__ == "__main__":
+    import uvicorn
+
+    port = int(os.environ.get("PORT", 8000))
+    host = os.environ.get("HOST", "0.0.0.0")
+    uvicorn.run("backend.main:app", host=host, port=port, reload=False)
+
+
