@@ -1,0 +1,47 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: health-ai-postgres
+    restart: always
+    environment:
+      POSTGRES_USER: health_user
+      POSTGRES_PASSWORD: health_password_secure
+      POSTGRES_DB: health_ai_engine
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U health_user -d health_ai_engine"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: health-ai-backend
+    restart: always
+    environment:
+      - APP_ENV=production
+      - DEBUG=False
+      - DATABASE_URL=postgresql+asyncpg://health_user:health_password_secure@postgres:5432/health_ai_engine
+      - SYNC_DATABASE_URL=postgresql://health_user:health_password_secure@postgres:5432/health_ai_engine
+      - OCR_PROVIDER=local_mock
+      - AI_PROVIDER=local_mock
+      - SECRET_KEY=production-secure-healthcare-engine-secret-key-32chars
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - ./data/raw:/app/data/raw
+      - ./data/processed:/app/data/processed
+      - ./data/ocr:/app/data/ocr
+      - ./scripts:/app/scripts
+      - ./tests:/app/tests
+
+volumes:
+  postgres_data:
