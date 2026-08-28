@@ -13,9 +13,32 @@ class Settings(BaseSettings):
     HOST: str = "0.0.0.0"
     SECRET_KEY: str = "dev-healthcare-secret-key-change-in-production-32char"
 
-    # Database
+    # Database: Single unified URL configured via DATABASE_URL
     DATABASE_URL: str = "sqlite+aiosqlite:///./data/health_ai_engine.db"
-    SYNC_DATABASE_URL: str = "sqlite:///./data/health_ai_engine.db"
+
+    @property
+    def async_database_url(self) -> str:
+        """Normalizes DATABASE_URL into an async SQLAlchemy driver URL."""
+        url = self.DATABASE_URL
+        if url.startswith("postgres://"):
+            return url.replace("postgres://", "postgresql+asyncpg://", 1)
+        elif url.startswith("postgresql://"):
+            return url.replace("postgresql://", "postgresql+asyncpg://", 1)
+        elif url.startswith("sqlite://"):
+            return url.replace("sqlite://", "sqlite+aiosqlite://", 1)
+        return url
+
+    @property
+    def sync_database_url(self) -> str:
+        """Normalizes DATABASE_URL into a sync SQLAlchemy driver URL."""
+        url = self.DATABASE_URL
+        if url.startswith("postgres://"):
+            return url.replace("postgres://", "postgresql://", 1)
+        elif url.startswith("postgresql+asyncpg://"):
+            return url.replace("postgresql+asyncpg://", "postgresql://", 1)
+        elif url.startswith("sqlite+aiosqlite://"):
+            return url.replace("sqlite+aiosqlite://", "sqlite://", 1)
+        return url
 
     # Storage Paths
     BASE_DIR: Path = Path(__file__).resolve().parent.parent
@@ -44,6 +67,7 @@ class Settings(BaseSettings):
 
     # CORS
     CORS_ORIGINS: List[str] = [
+        "*",
         "http://localhost:5173",
         "http://localhost:3000",
         "http://127.0.0.1:5173",

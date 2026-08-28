@@ -10,10 +10,10 @@ class Base(DeclarativeBase):
 
 # Async Database Engine and SessionMaker
 async_engine = create_async_engine(
-    settings.DATABASE_URL,
+    settings.async_database_url,
     echo=False,
     future=True,
-    pool_pre_ping=True if "postgresql" in settings.DATABASE_URL else False,
+    pool_pre_ping=True if "postgresql" in settings.async_database_url else False,
 )
 
 AsyncSessionLocal = async_sessionmaker(
@@ -24,11 +24,12 @@ AsyncSessionLocal = async_sessionmaker(
     autoflush=False,
 )
 
-# Sync Database Engine and SessionMaker (used for CLI, migrations, seed script)
+# Sync Database Engine and SessionMaker (used for CLI, initial seed script)
 sync_engine = create_engine(
-    settings.SYNC_DATABASE_URL,
+    settings.sync_database_url,
     echo=False,
     future=True,
+    pool_pre_ping=True if "postgresql" in settings.sync_database_url else False,
 )
 
 SyncSessionLocal = sessionmaker(
