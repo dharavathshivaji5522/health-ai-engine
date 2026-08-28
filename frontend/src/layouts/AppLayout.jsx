@@ -37,6 +37,9 @@ export default function AppLayout() {
     return () => clearInterval(interval);
   }, []);
 
+  const currentPatientMatch = location.pathname.match(/\/(patients|timeline|lab-trends|insurance|fhir-export)\/([^/]+)/);
+  const currentPatientId = currentPatientMatch && currentPatientMatch[2] !== 'new' ? currentPatientMatch[2] : null;
+
   return (
     <div className="app-container">
       {/* Sidebar Navigation */}
@@ -80,19 +83,31 @@ export default function AppLayout() {
             <UserPlus size={18} />
             <span>+ Add Patient</span>
           </NavLink>
-          <NavLink to="/timeline" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
+          <NavLink
+            to={currentPatientId ? `/timeline/${currentPatientId}` : '/timeline'}
+            className={({ isActive }) => `nav-item ${isActive || location.pathname.startsWith('/timeline') ? 'active' : ''}`}
+          >
             <Clock size={18} />
             <span>Clinical Timeline</span>
           </NavLink>
-          <NavLink to="/lab-trends" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
+          <NavLink
+            to={currentPatientId ? `/lab-trends/${currentPatientId}` : '/lab-trends'}
+            className={({ isActive }) => `nav-item ${isActive || location.pathname.startsWith('/lab-trends') ? 'active' : ''}`}
+          >
             <LineChart size={18} />
             <span>Lab Trends & Analytics</span>
           </NavLink>
-          <NavLink to="/insurance" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
+          <NavLink
+            to={currentPatientId ? `/insurance/${currentPatientId}` : '/insurance'}
+            className={({ isActive }) => `nav-item ${isActive || location.pathname.startsWith('/insurance') ? 'active' : ''}`}
+          >
             <Shield size={18} />
             <span>Insurance & Claims</span>
           </NavLink>
-          <NavLink to="/fhir-export" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
+          <NavLink
+            to={currentPatientId ? `/fhir-export/${currentPatientId}` : '/fhir-export'}
+            className={({ isActive }) => `nav-item ${isActive || location.pathname.startsWith('/fhir-export') ? 'active' : ''}`}
+          >
             <Share2 size={18} />
             <span>FHIR R4 Export</span>
           </NavLink>

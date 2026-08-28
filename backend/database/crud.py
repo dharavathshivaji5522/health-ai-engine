@@ -82,6 +82,19 @@ async def get_patient_by_mrn(db: AsyncSession, mrn: str) -> Optional[Patient]:
     return result.scalar_one_or_none()
 
 
+async def resolve_patient(db: AsyncSession, identifier: str) -> Optional[Patient]:
+    """Resolves a patient either by numeric database ID or string MRN (patient_id)."""
+    clean_id = str(identifier).strip()
+    if clean_id.isdigit():
+        p = await get_patient_by_id(db, int(clean_id))
+        if p:
+            return p
+    p_mrn = await get_patient_by_mrn(db, clean_id)
+    if p_mrn:
+        return await get_patient_by_id(db, p_mrn.id)
+    return None
+
+
 async def list_patients(db: AsyncSession, skip: int = 0, limit: int = 100, query: Optional[str] = None) -> List[Patient]:
     stmt = select(Patient).offset(skip).limit(limit).order_by(Patient.id)
     if query and query.strip():

@@ -6,7 +6,7 @@ import pandas as pd
 import numpy as np
 
 from backend.database.connection import get_db
-from backend.database.crud import get_patient_by_id
+from backend.database.crud import resolve_patient
 from backend.database.models import Patient
 
 router = APIRouter()
@@ -16,12 +16,13 @@ router = APIRouter()
 # Patient Longitudinal Timeline Endpoint
 # ---------------------------------------------------------------------------
 @router.get("/patients/{patient_id}/timeline")
-async def get_patient_timeline(patient_id: int, db: AsyncSession = Depends(get_db)):
+async def get_patient_timeline(patient_id: str, db: AsyncSession = Depends(get_db)):
     """
     Constructs a unified chronological clinical timeline from all persisted patient encounters,
     prescriptions, lab tests, imaging, and hospitalizations with provenance document links.
+    Supports either integer database ID or string MRN (patient_id).
     """
-    patient = await get_patient_by_id(db, patient_id)
+    patient = await resolve_patient(db, patient_id)
     if not patient:
         raise HTTPException(status_code=404, detail="Patient not found")
 
@@ -120,16 +121,22 @@ async def get_patient_timeline(patient_id: int, db: AsyncSession = Depends(get_d
 # Lab Longitudinal Trends Endpoint (Pandas & Plotly JSON)
 # ---------------------------------------------------------------------------
 @router.get("/patients/{patient_id}/lab-trends")
-async def get_patient_lab_trends(patient_id: int, db: AsyncSession = Depends(get_db)):
+async def get_patient_lab_trends(patient_id: str, db: AsyncSession = Depends(get_db)):
     """
     Calculates statistical trends and time-series series for clinical lab observations using Pandas/NumPy.
+    Supports either integer database ID or string MRN (patient_id).
     """
-    patient = await get_patient_by_id(db, patient_id)
+    patient = await resolve_patient(db, patient_id)
     if not patient:
         raise HTTPException(status_code=404, detail="Patient not found")
 
     if not patient.observations:
-        return {"patient_id": patient_id, "analytes": []}
+        return {
+            "patient_id": patient.id,
+            "mrn": patient.patient_id,
+            "patient_name": f"{patient.first_name} {patient.last_name}",
+            "analytes": [],
+        }
 
     records = [
         {
@@ -147,7 +154,12 @@ async def get_patient_lab_trends(patient_id: int, db: AsyncSession = Depends(get
     ]
 
     if not records:
-        return {"patient_id": patient_id, "analytes": []}
+        return {
+            "patient_id": patient.id,
+            "mrn": patient.patient_id,
+            "patient_name": f"{patient.first_name} {patient.last_name}",
+            "analytes": [],
+        }
 
     df = pd.DataFrame(records)
     analytes_summary = []
@@ -157,6 +169,19 @@ async def get_patient_lab_trends(patient_id: int, db: AsyncSession = Depends(get
         values = sorted_group["numeric_value"].tolist()
         dates = [d.strftime("%Y-%m-%d %H:%M") for d in sorted_group["observation_date"]]
         flags = sorted_group["abnormal_flag"].fillna("Normal").tolist()
+
+        trend = "decreasing" if len(values) > 1 and values[-1] < values[0] else "increasing" if len(values) > 1 and values[-1] > values[0] else "stable"
+        trajectory = "improving" if (len(values) > 1 and values[-1] < values[0]) else "worsening" if (len(values) > 1 and values[-1] > values[0]) else "stable"
+
+        data_points = [
+            {
+                "date": d,
+                "value": v,
+                "abnormal": f.lower() not in ("normal", "within normal limit", "wnl", ""),
+                "flag": f,
+            }
+            for d, v, f in zip(dates, values, flags)
+        ]
 
         analytes_summary.append({
             "test_name": name,
@@ -171,7 +196,9 @@ async def get_patient_lab_trends(patient_id: int, db: AsyncSession = Depends(get
             "dates": dates,
             "values": values,
             "abnormal_flags": flags,
-            "trend_direction": "decreasing" if len(values) > 1 and values[-1] < values[0] else "increasing" if len(values) > 1 and values[-1] > values[0] else "stable",
+            "trend_direction": trend,
+            "trajectory": trajectory,
+            "data_points": data_points,
         })
 
     return {
