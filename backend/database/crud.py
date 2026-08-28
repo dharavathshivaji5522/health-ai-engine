@@ -82,10 +82,50 @@ async def get_patient_by_mrn(db: AsyncSession, mrn: str) -> Optional[Patient]:
     return result.scalar_one_or_none()
 
 
-async def list_patients(db: AsyncSession, skip: int = 0, limit: int = 100) -> List[Patient]:
+async def list_patients(db: AsyncSession, skip: int = 0, limit: int = 100, query: Optional[str] = None) -> List[Patient]:
     stmt = select(Patient).offset(skip).limit(limit).order_by(Patient.id)
+    if query and query.strip():
+        q = f"%{query.strip()}%"
+        stmt = (
+            select(Patient)
+            .where(
+                (Patient.patient_id.ilike(q))
+                | (Patient.first_name.ilike(q))
+                | (Patient.last_name.ilike(q))
+                | (Patient.contact_phone.ilike(q))
+                | (Patient.contact_email.ilike(q))
+            )
+            .offset(skip)
+            .limit(limit)
+            .order_by(Patient.id)
+        )
     result = await db.execute(stmt)
     return list(result.scalars().all())
+
+
+async def generate_unique_patient_mrn(
+    db: AsyncSession,
+    first_name: str,
+    last_name: str,
+    date_of_birth: Optional[date] = None,
+) -> str:
+    """Generates a globally unique, clean Medical Record Number (MRN) matching the platform format."""
+    stmt = select(Patient.id).order_by(desc(Patient.id)).limit(1)
+    max_id = (await db.execute(stmt)).scalar_one_or_none() or 0
+    next_num = max_id + 1
+
+    fn_initial = (first_name.strip()[0] if first_name and first_name.strip() else "P").upper()
+    ln_initial = (last_name.strip()[0] if last_name and last_name.strip() else "X").upper()
+    year_suffix = date_of_birth.strftime("%y") if date_of_birth else "26"
+
+    candidate_mrn = f"P{next_num:03d}-{fn_initial}{ln_initial}{year_suffix}"
+
+    existing = await get_patient_by_mrn(db, candidate_mrn)
+    if not existing:
+        return candidate_mrn
+
+    suffix = uuid.uuid4().hex[:3].upper()
+    return f"P{next_num:03d}-{fn_initial}{ln_initial}{year_suffix}-{suffix}"
 
 
 async def create_patient(
@@ -279,6 +319,7 @@ async def get_document_by_id(db: AsyncSession, document_id: str) -> Optional[Doc
 async def list_documents(
     db: AsyncSession,
     patient_id: Optional[int] = None,
+    document_type: Optional[DocumentType] = None,
     status: Optional[ProcessingStatus] = None,
     skip: int = 0,
     limit: int = 100,
@@ -291,6 +332,8 @@ async def list_documents(
     )
     if patient_id:
         stmt = stmt.where(Document.patient_id == patient_id)
+    if document_type:
+        stmt = stmt.where(Document.document_type == document_type)
     if status:
         stmt = stmt.where(Document.processing_status == status)
     stmt = stmt.order_by(desc(Document.uploaded_at)).offset(skip).limit(limit)

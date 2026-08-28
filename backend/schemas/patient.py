@@ -89,7 +89,11 @@ class PatientBase(BaseModel):
 
 
 class PatientCreate(PatientBase):
-    pass
+    patient_id: Optional[str] = Field(None, description="Unique Patient MRN or Identifier. Auto-generated if omitted.")
+    initial_diagnosis: Optional[str] = Field(None, description="Optional primary clinical diagnosis")
+    insurance_provider: Optional[str] = Field(None, description="Optional primary health insurer")
+    insurance_policy_number: Optional[str] = Field(None, description="Optional policy / member ID")
+    insurance_group_number: Optional[str] = Field(None, description="Optional insurance group number")
 
 
 class PatientUpdate(BaseModel):

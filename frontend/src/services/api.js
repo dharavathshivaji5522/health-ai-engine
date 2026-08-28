@@ -28,8 +28,10 @@ export const triggerExtract = async (docId) => (await api.post(`/documents/${doc
 export const triggerValidate = async (docId) => (await api.post(`/documents/${docId}/validate`)).data;
 
 // Patients API
-export const getPatients = async () => (await api.get('/patients/')).data;
+export const getPatients = async (params = {}) => (await api.get('/patients/', { params })).data;
 export const getPatient = async (id) => (await api.get(`/patients/${id}`)).data;
+export const createPatient = async (payload) => (await api.post('/patients/', payload)).data;
+export const updatePatient = async (id, payload) => (await api.put(`/patients/${id}`, payload)).data;
 export const getPatientClinicalProfile = async (id) => (await api.get(`/patients/${id}/clinical-profile`)).data;
 export const getPatientConditions = async (id) => (await api.get(`/patients/${id}/conditions`)).data;
 export const getPatientProcedures = async (id) => (await api.get(`/patients/${id}/procedures`)).data;

@@ -5,6 +5,7 @@ import {
   UploadCloud,
   CheckCircle2,
   Users,
+  UserPlus,
   Clock,
   LineChart,
   Shield,
@@ -46,7 +47,7 @@ export default function AppLayout() {
           </div>
           <div className="sidebar-brand">
             <h1>HealthAI Engine</h1>
-            <p>Clinical Intelligence</p>
+            <p>Clinical Intelligence Platform</p>
           </div>
         </div>
 
@@ -71,27 +72,27 @@ export default function AppLayout() {
           </NavLink>
 
           <div className="nav-section-title">Patient Intelligence</div>
-          <NavLink to="/patients" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
+          <NavLink to="/patients" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`} end>
             <Users size={18} />
             <span>Patient Registry</span>
           </NavLink>
-          <NavLink to="/patients/1" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
-            <Sparkles size={18} />
-            <span>Patient P001 (Story)</span>
+          <NavLink to="/patients/new" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
+            <UserPlus size={18} />
+            <span>+ Add Patient</span>
           </NavLink>
-          <NavLink to="/timeline/1" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
+          <NavLink to="/timeline" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
             <Clock size={18} />
             <span>Clinical Timeline</span>
           </NavLink>
-          <NavLink to="/lab-trends/1" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
+          <NavLink to="/lab-trends" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
             <LineChart size={18} />
             <span>Lab Trends & Analytics</span>
           </NavLink>
-          <NavLink to="/insurance/1" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
+          <NavLink to="/insurance" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
             <Shield size={18} />
             <span>Insurance & Claims</span>
           </NavLink>
-          <NavLink to="/fhir-export/1" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
+          <NavLink to="/fhir-export" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
             <Share2 size={18} />
             <span>FHIR R4 Export</span>
           </NavLink>
@@ -111,10 +112,14 @@ export default function AppLayout() {
       <main className="main-content">
         <header className="top-bar">
           <div className="page-title-area">
-            <h2>Clinical Document Intelligence Platform</h2>
-            <p>Automated OCR, Pydantic Structured AI, LOINC Normalization & HL7 FHIR R4</p>
+            <h2>Multi-Patient Clinical Document Intelligence</h2>
+            <p>OCR Extraction · LOINC/SNOMED Normalization · Relational FHIR R4</p>
           </div>
           <div className="top-actions">
+            <NavLink to="/patients/new" className="btn btn-secondary btn-sm">
+              <UserPlus size={16} />
+              + Add Patient
+            </NavLink>
             <NavLink to="/upload" className="btn btn-primary btn-sm">
               <UploadCloud size={16} />
               Upload Document

@@ -210,3 +210,90 @@ async def test_document_upload_isolation_across_patients():
         assert p1_after["total_documents_count"] == p1_doc_count
         # Patient P002 count must have increased by 1
         assert p2_after["total_documents_count"] == p2_doc_count + 1
+
+
+@pytest.mark.asyncio
+async def test_patient_creation_auto_generated_mrn_and_search():
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        # 1. Create a new patient without providing patient_id
+        payload = {
+            "first_name": "Alexander",
+            "last_name": "Wright",
+            "date_of_birth": "1994-05-12",
+            "gender": "male",
+            "blood_group": "O-",
+            "preferred_language": "English",
+            "contact_phone": "+1 (555) 789-0123",
+            "contact_email": "alex.wright@example.org",
+            "address": "742 Evergreen Terrace, Springfield",
+            "initial_diagnosis": "Mild Persistent Asthma",
+            "insurance_provider": "Cigna Healthcare",
+            "insurance_policy_number": "CIG-884920",
+            "allergies": [
+                {
+                    "substance": "Aspirin",
+                    "reaction": "Bronchospasm",
+                    "severity": "high",
+                    "verification_status": "confirmed",
+                    "type": "allergy",
+                }
+            ],
+            "critical_alerts": ["Severe Aspirin-Induced Asthma Precaution"],
+        }
+        res_create = await client.post("/api/patients/", json=payload)
+        assert res_create.status_code == 201
+        created_p = res_create.json()
+
+        assert created_p["first_name"] == "Alexander"
+        assert created_p["last_name"] == "Wright"
+        assert created_p["patient_id"].startswith("P")
+        assert created_p["patient_id"].endswith("-AW94") or "-AW94" in created_p["patient_id"]
+        assert created_p["blood_group"] == "O-"
+        assigned_mrn = created_p["patient_id"]
+        assigned_id = created_p["id"]
+
+        # 2. Search for the new patient by Name
+        res_search_name = await client.get("/api/patients/?q=Alexander")
+        assert res_search_name.status_code == 200
+        matches_name = res_search_name.json()
+        assert len(matches_name) >= 1
+        assert any(p["patient_id"] == assigned_mrn for p in matches_name)
+
+        # 3. Search by MRN
+        res_search_mrn = await client.get(f"/api/patients/?q={assigned_mrn}")
+        assert res_search_mrn.status_code == 200
+        matches_mrn = res_search_mrn.json()
+        assert len(matches_mrn) == 1
+        assert matches_mrn[0]["patient_id"] == assigned_mrn
+
+        # 4. Resolve by MRN string on /api/patients/{mrn}
+        res_get_mrn = await client.get(f"/api/patients/{assigned_mrn}")
+        assert res_get_mrn.status_code == 200
+        assert res_get_mrn.json()["id"] == assigned_id
+
+        # 5. Resolve by numeric DB ID on /api/patients/{id}
+        res_get_id = await client.get(f"/api/patients/{assigned_id}")
+        assert res_get_id.status_code == 200
+        assert res_get_id.json()["patient_id"] == assigned_mrn
+
+        # 6. Verify FHIR Bundle generation for new patient P004
+        res_fhir = await client.get(f"/api/patients/{assigned_id}/fhir")
+        assert res_fhir.status_code == 200
+        bundle = res_fhir.json()
+        assert bundle["resourceType"] == "Bundle"
+        p_res = next(e["resource"] for e in bundle["entry"] if e["resource"]["resourceType"] == "Patient")
+        assert p_res["id"] == assigned_mrn
+        assert p_res["name"][0]["family"] == "Wright"
+
+        # 7. Duplicate MRN rejection test
+        dup_payload = {
+            "patient_id": assigned_mrn,
+            "first_name": "Clone",
+            "last_name": "Patient",
+            "date_of_birth": "1990-01-01",
+            "gender": "other",
+        }
+        res_dup = await client.post("/api/patients/", json=dup_payload)
+        assert res_dup.status_code == 400
+

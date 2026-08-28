@@ -187,6 +187,9 @@ export default function PatientDashboardPage() {
 
           {/* Quick Action Navigation */}
           <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+            <Link to={`/upload?patientId=${patient.id}`} className="btn btn-secondary btn-sm">
+              <FileText size={15} /> Upload Document
+            </Link>
             <Link to={`/timeline/${patient.id}`} className="btn btn-primary btn-sm">
               <Clock size={15} /> Timeline
             </Link>

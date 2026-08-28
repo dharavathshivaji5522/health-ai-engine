@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useParams, Link } from 'react-router-dom';
+import { useParams, useNavigate, Link } from 'react-router-dom';
 import {
   LineChart as LineChartIcon,
   Activity,
@@ -9,31 +9,51 @@ import {
   TrendingUp,
   Minus,
   CheckCircle2,
+  User,
+  Clock,
+  Share2,
 } from 'lucide-react';
-import { getPatientLabTrends } from '../services/api';
+import { getPatientLabTrends, getPatients } from '../services/api';
 
 export default function LabTrendsPage() {
   const { id } = useParams();
+  const navigate = useNavigate();
+  const [patients, setPatients] = useState([]);
+  const [activePatientId, setActivePatientId] = useState(id || '');
   const [trendsData, setTrendsData] = useState(null);
   const [selectedAnalyte, setSelectedAnalyte] = useState(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const loadTrends = async () => {
+    const loadPatientsAndTrends = async () => {
       try {
-        const data = await getPatientLabTrends(id);
-        setTrendsData(data);
-        if (data.analytes && data.analytes.length > 0) {
-          setSelectedAnalyte(data.analytes[0]);
+        const pList = await getPatients();
+        setPatients(pList);
+        const targetId = id || (pList.length > 0 ? String(pList[0].id) : '');
+        setActivePatientId(targetId);
+
+        if (targetId) {
+          const data = await getPatientLabTrends(targetId);
+          setTrendsData(data);
+          if (data.analytes && data.analytes.length > 0) {
+            setSelectedAnalyte(data.analytes[0]);
+          } else {
+            setSelectedAnalyte(null);
+          }
         }
       } catch (err) {
-        console.error('Failed to load lab trends', err);
+        console.error('Failed to load lab trends or patients', err);
       } finally {
         setLoading(false);
       }
     };
-    loadTrends();
+    loadPatientsAndTrends();
   }, [id]);
+
+  const handlePatientSwitch = (newId) => {
+    setActivePatientId(newId);
+    navigate(`/lab-trends/${newId}`);
+  };
 
   if (loading) {
     return (
@@ -43,177 +63,169 @@ export default function LabTrendsPage() {
     );
   }
 
-  if (!trendsData || !trendsData.analytes || trendsData.analytes.length === 0) {
-    return (
-      <div className="card" style={{ textAlign: 'center', padding: '40px' }}>
-        <Activity size={36} color="#06b6d4" style={{ margin: '0 auto 12px auto' }} />
-        <h3>No Longitudinal Observations Available</h3>
-        <p style={{ color: 'var(--text-muted)' }}>No quantitative laboratory results recorded for this patient yet.</p>
-      </div>
-    );
-  }
-
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
-      <div className="card">
-        <div className="card-header">
-          <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
-            <Link to={`/patients/${id}`} className="btn btn-secondary btn-sm">
-              <ArrowLeft size={16} /> Patient Chart
-            </Link>
+      {/* Patient Switcher Bar */}
+      <div className="card" style={{ padding: '14px 20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+          <User size={18} color="#38bdf8" />
+          <span style={{ fontWeight: '700', fontSize: '0.9rem', color: '#fff' }}>Patient Lab Record:</span>
+          <select
+            className="form-input"
+            value={activePatientId}
+            onChange={(e) => handlePatientSwitch(e.target.value)}
+            style={{ width: 'auto', minWidth: '240px', padding: '6px 12px' }}
+          >
+            {patients.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.full_name} — {p.patient_id} ({p.gender})
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div style={{ display: 'flex', gap: '8px' }}>
+          <Link to={`/patients/${activePatientId}`} className="btn btn-secondary btn-sm">
+            <ArrowLeft size={14} /> View Chart
+          </Link>
+          <Link to={`/timeline/${activePatientId}`} className="btn btn-secondary btn-sm">
+            <Clock size={14} /> Timeline
+          </Link>
+          <Link to={`/fhir-export/${activePatientId}`} className="btn btn-secondary btn-sm">
+            <Share2 size={14} /> FHIR R4
+          </Link>
+        </div>
+      </div>
+
+      {/* Lab Trends Content */}
+      {(!trendsData || !trendsData.analytes || trendsData.analytes.length === 0) ? (
+        <div className="card" style={{ textAlign: 'center', padding: '40px' }}>
+          <Activity size={36} color="#06b6d4" style={{ margin: '0 auto 12px auto' }} />
+          <h3>No Longitudinal Lab Results</h3>
+          <p style={{ color: 'var(--text-muted)' }}>No quantitative laboratory observations are recorded for this patient yet.</p>
+        </div>
+      ) : (
+        <div className="card">
+          <div className="card-header">
             <div>
-              <h3 className="card-title">
+              <h3 className="card-title" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <LineChartIcon size={22} color="#0ea5e9" />
                 Longitudinal Laboratory Trend Analytics & Statistical Variations
               </h3>
               <p style={{ fontSize: '0.84rem', color: 'var(--text-secondary)', marginTop: '4px' }}>
-                Grounded calculations (Pandas/NumPy) for <strong>{trendsData.patient_name}</strong> (MRN: {trendsData.mrn})
+                Standardized LOINC normalization for <strong>{trendsData.patient_name}</strong> (MRN: {trendsData.mrn})
               </p>
             </div>
           </div>
-        </div>
 
-        {/* Analyte Selection Pills */}
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginBottom: '24px' }}>
-          {trendsData.analytes.map((a) => (
-            <button
-              key={a.test_name}
-              onClick={() => setSelectedAnalyte(a)}
-              className={`btn btn-sm ${selectedAnalyte?.test_name === a.test_name ? 'btn-primary' : 'btn-secondary'}`}
-            >
-              {a.test_name} ({a.latest_value} {a.units})
-            </button>
-          ))}
-        </div>
+          {/* Analyte Selection Pills */}
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginBottom: '24px' }}>
+            {trendsData.analytes.map((a) => (
+              <button
+                key={a.test_name}
+                onClick={() => setSelectedAnalyte(a)}
+                className={`btn btn-sm ${selectedAnalyte?.test_name === a.test_name ? 'btn-primary' : 'btn-secondary'}`}
+              >
+                {a.test_name} ({a.latest_value} {a.units})
+              </button>
+            ))}
+          </div>
 
-        {/* Selected Analyte Deep Dive */}
-        {selectedAnalyte && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-            {/* Stat Cards */}
-            <div className="grid-4">
-              <div className="metric-card">
-                <div>
-                  <div className="metric-value" style={{ color: '#38bdf8' }}>
-                    {selectedAnalyte.latest_value} <span style={{ fontSize: '1rem' }}>{selectedAnalyte.units}</span>
+          {/* Selected Analyte Deep Dive */}
+          {selectedAnalyte && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+              {/* Stat Cards */}
+              <div className="grid-4">
+                <div className="metric-card">
+                  <div>
+                    <div className="metric-value" style={{ color: '#38bdf8' }}>
+                      {selectedAnalyte.latest_value} <span style={{ fontSize: '1rem' }}>{selectedAnalyte.units}</span>
+                    </div>
+                    <div className="metric-label">Latest Recorded Value</div>
                   </div>
-                  <div className="metric-label">Latest Recorded Value</div>
                 </div>
-              </div>
 
-              <div className="metric-card">
-                <div>
-                  <div className="metric-value">
-                    {selectedAnalyte.mean_value} <span style={{ fontSize: '1rem' }}>{selectedAnalyte.units}</span>
+                <div className="metric-card">
+                  <div>
+                    <div className="metric-value" style={{ color: '#34d399' }}>
+                      {selectedAnalyte.mean_value ? selectedAnalyte.mean_value.toFixed(1) : '—'} <span style={{ fontSize: '1rem' }}>{selectedAnalyte.units}</span>
+                    </div>
+                    <div className="metric-label">Observed Longitudinal Mean</div>
                   </div>
-                  <div className="metric-label">Mean (Average)</div>
                 </div>
-              </div>
 
-              <div className="metric-card">
-                <div>
-                  <div className="metric-value">
-                    {selectedAnalyte.min_value} - {selectedAnalyte.max_value}
+                <div className="metric-card">
+                  <div>
+                    <div className="metric-value" style={{ color: '#c084fc' }}>
+                      {selectedAnalyte.min_value} - {selectedAnalyte.max_value}
+                    </div>
+                    <div className="metric-label">Observed Value Range</div>
                   </div>
-                  <div className="metric-label">Observed Range</div>
                 </div>
-              </div>
 
-              <div className="metric-card">
-                <div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    {selectedAnalyte.trend_direction === 'decreasing' ? (
+                <div className="metric-card">
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                    {selectedAnalyte.trajectory === 'improving' ? (
                       <TrendingDown size={28} color="#34d399" />
-                    ) : selectedAnalyte.trend_direction === 'increasing' ? (
-                      <TrendingUp size={28} color="#fbbf24" />
+                    ) : selectedAnalyte.trajectory === 'worsening' ? (
+                      <TrendingUp size={28} color="#fb7185" />
                     ) : (
                       <Minus size={28} color="#38bdf8" />
                     )}
-                    <span style={{ fontSize: '1.25rem', fontWeight: '800', textTransform: 'capitalize' }}>
-                      {selectedAnalyte.trend_direction}
-                    </span>
+                    <div>
+                      <div className="metric-value" style={{ textTransform: 'capitalize', fontSize: '1.2rem' }}>
+                        {selectedAnalyte.trajectory || 'Stable'}
+                      </div>
+                      <div className="metric-label">Clinical Trajectory</div>
+                    </div>
                   </div>
-                  <div className="metric-label">Trajectory</div>
                 </div>
               </div>
-            </div>
 
-            {/* Time Series Data Visualization Table */}
-            <div style={{ background: 'rgba(0,0,0,0.25)', padding: '20px', borderRadius: 'var(--radius-lg)', border: '1px solid var(--border-subtle)' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '16px' }}>
-                <h4 style={{ fontSize: '1rem', fontWeight: '700', color: '#fff' }}>
-                  {selectedAnalyte.test_name} — Longitudinal Time Series ({selectedAnalyte.data_points_count} Readings)
+              {/* Data Table with Normalized LOINC codes */}
+              <div>
+                <h4 style={{ fontSize: '0.95rem', fontWeight: '700', marginBottom: '10px', color: '#fff' }}>
+                  Measurement History & LOINC Mapping ({selectedAnalyte.loinc_code || 'Unmapped'})
                 </h4>
-                <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.8rem', color: '#38bdf8' }}>
-                  LOINC: {selectedAnalyte.loinc_code || 'Unmapped'} | Standard Reference: {selectedAnalyte.reference_range}
-                </span>
-              </div>
-
-              <table className="data-table">
-                <thead>
-                  <tr>
-                    <th>Observation Date</th>
-                    <th>Result Value</th>
-                    <th>Reference Interval</th>
-                    <th>Clinical Flag</th>
-                    <th>Visual Deviation</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {selectedAnalyte.dates.map((dt, idx) => {
-                    const val = selectedAnalyte.values[idx];
-                    const flag = selectedAnalyte.abnormal_flags[idx];
-                    const isHigh = flag.toLowerCase() === 'high';
-                    return (
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th>Measurement Date</th>
+                      <th>Observed Value</th>
+                      <th>Normalized LOINC</th>
+                      <th>Reference Interval</th>
+                      <th>Status</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {selectedAnalyte.data_points.map((pt, idx) => (
                       <tr key={idx}>
-                        <td style={{ color: '#fff', fontWeight: '600' }}>{dt}</td>
+                        <td>{new Date(pt.date).toLocaleDateString()}</td>
                         <td>
-                          <strong>{val}</strong> {selectedAnalyte.units}
+                          <strong style={{ color: '#fff' }}>{pt.value}</strong> {selectedAnalyte.units}
                         </td>
-                        <td style={{ color: 'var(--text-muted)' }}>{selectedAnalyte.reference_range}</td>
                         <td>
-                          <span
-                            style={{
-                              padding: '2px 8px',
-                              borderRadius: '4px',
-                              fontSize: '0.75rem',
-                              fontWeight: '800',
-                              background: isHigh ? 'rgba(244, 63, 94, 0.2)' : 'rgba(16, 185, 129, 0.2)',
-                              color: isHigh ? '#fb7185' : '#34d399',
-                            }}
-                          >
-                            {flag}
+                          <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.78rem', color: '#38bdf8' }}>
+                            {selectedAnalyte.loinc_code || 'LOINC Standardized'}
                           </span>
                         </td>
-                        <td style={{ width: '220px' }}>
-                          <div
-                            style={{
-                              height: '8px',
-                              width: '100%',
-                              background: 'rgba(255,255,255,0.08)',
-                              borderRadius: '4px',
-                              overflow: 'hidden',
-                            }}
-                          >
-                            <div
-                              style={{
-                                height: '100%',
-                                width: `${Math.min(100, Math.max(10, (val / selectedAnalyte.max_value) * 100))}%`,
-                                background: isHigh
-                                  ? 'linear-gradient(90deg, #f59e0b, #f43f5e)'
-                                  : 'linear-gradient(90deg, #06b6d4, #10b981)',
-                              }}
-                            />
-                          </div>
+                        <td style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
+                          {selectedAnalyte.reference_range || 'Normal Clinical Range'}
+                        </td>
+                        <td>
+                          <span className={`badge badge-${pt.abnormal ? 'review' : 'verified'}`}>
+                            {pt.abnormal ? 'Abnormal' : 'Within Normal Limit'}
+                          </span>
                         </td>
                       </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
-          </div>
-        )}
-      </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }

@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { useState, useEffect } from 'react';
+import { useNavigate, useSearchParams, Link } from 'react-router-dom';
 import {
   UploadCloud,
   FileText,
@@ -17,18 +17,39 @@ import {
   Check,
   RefreshCw,
   ExternalLink,
+  User,
+  UserPlus,
 } from 'lucide-react';
-import { uploadDocument, triggerFullProcessing, getDocument } from '../services/api';
+import { uploadDocument, triggerFullProcessing, getDocument, getPatients } from '../services/api';
 
 export default function DocumentUploadPage() {
   const [file, setFile] = useState(null);
   const [autoProcess, setAutoProcess] = useState(true);
+  const [patients, setPatients] = useState([]);
+  const [selectedPatientId, setSelectedPatientId] = useState('');
   const [stage, setStage] = useState('IDLE'); // 'IDLE' | 'UPLOADING' | 'PROCESSING' | 'FETCHING' | 'SUCCESS' | 'ERROR'
   const [stageMessage, setStageMessage] = useState('');
   const [error, setError] = useState(null);
   const [processedDoc, setProcessedDoc] = useState(null);
   const [copiedId, setCopiedId] = useState(false);
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+
+  useEffect(() => {
+    const loadPatients = async () => {
+      try {
+        const data = await getPatients();
+        setPatients(data);
+        const paramPid = searchParams.get('patientId') || searchParams.get('patient_id');
+        if (paramPid) {
+          setSelectedPatientId(paramPid);
+        }
+      } catch (err) {
+        console.error('Failed to fetch patients for upload dropdown', err);
+      }
+    };
+    loadPatients();
+  }, [searchParams]);
 
   const handleFileChange = (e) => {
     if (e.target.files && e.target.files[0]) {
@@ -64,6 +85,9 @@ export default function DocumentUploadPage() {
     const formData = new FormData();
     formData.append('file', file);
     formData.append('auto_process', 'false');
+    if (selectedPatientId) {
+      formData.append('patient_id', selectedPatientId);
+    }
 
     try {
       // Step 1: Upload document and receive document_id
@@ -138,7 +162,36 @@ export default function DocumentUploadPage() {
       {stage !== 'SUCCESS' && (
         <div className="card">
           <form onSubmit={handleSubmit}>
-            {/* Dropzone */}
+            {/* Patient Association Selector */}
+            <div style={{ marginBottom: '20px', padding: '16px', background: 'rgba(0, 0, 0, 0.25)', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-subtle)' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+                <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontWeight: '700', fontSize: '0.9rem', color: '#fff' }}>
+                  <User size={16} color="#38bdf8" />
+                  Assign to Patient Record
+                </label>
+                <Link to="/patients/new" className="btn btn-secondary btn-sm" style={{ fontSize: '0.75rem', padding: '3px 8px' }}>
+                  <UserPlus size={12} /> + Register New Patient
+                </Link>
+              </div>
+
+              <select
+                className="form-input"
+                value={selectedPatientId}
+                disabled={isWorking}
+                onChange={(e) => setSelectedPatientId(e.target.value)}
+                style={{ width: '100%', background: '#0f172a', color: '#fff', padding: '10px 14px' }}
+              >
+                <option value="">✨ Auto-detect patient from document via AI/OCR</option>
+                {patients.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.full_name} — {p.patient_id} (DOB: {p.date_of_birth}, {p.gender})
+                  </option>
+                ))}
+              </select>
+              <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)', marginTop: '6px' }}>
+                If selected, all extracted clinical entities, conditions, prescriptions, and encounters will be deterministically mapped to this patient.
+              </div>
+            </div>
             <div
               onDragOver={(e) => e.preventDefault()}
               onDrop={handleDrop}

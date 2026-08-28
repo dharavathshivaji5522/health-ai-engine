@@ -63,7 +63,7 @@ MAX_FILE_SIZE = 25 * 1024 * 1024  # 25 MB
 @router.post("/upload", response_model=DocumentUploadResponse, status_code=status.HTTP_201_CREATED)
 async def upload_document(
     file: UploadFile = File(...),
-    patient_id: Optional[int] = Form(None),
+    patient_id: Optional[str] = Form(None),
     auto_process: bool = Form(True),
     db: AsyncSession = Depends(get_db),
 ):
@@ -88,6 +88,18 @@ async def upload_document(
 
     sha256_hash = hashlib.sha256(contents).hexdigest()
 
+    # Resolve target patient if provided (by numeric ID or string MRN)
+    resolved_pid = None
+    if patient_id:
+        clean_pid = str(patient_id).strip()
+        if clean_pid.isdigit():
+            resolved_pid = int(clean_pid)
+        else:
+            from backend.database.crud import get_patient_by_mrn
+            p_match = await get_patient_by_mrn(db, clean_pid)
+            if p_match:
+                resolved_pid = p_match.id
+
     # Create destination file path
     doc_uuid = str(uuid.uuid4())
     ext = ALLOWED_MIME_TYPES.get(file.content_type, ".pdf")
@@ -106,7 +118,7 @@ async def upload_document(
         file_size_bytes=file_size,
         sha256_hash=sha256_hash,
         document_type=DocumentType.OTHER,
-        patient_id=patient_id,
+        patient_id=resolved_pid,
         document_id=doc_uuid,
     )
 
@@ -484,13 +496,25 @@ async def trigger_document_validation(document_id: str, db: AsyncSession = Depen
 
 @router.get("/", response_model=List[DocumentDetailResponse])
 async def get_all_documents(
-    patient_id: Optional[int] = None,
+    patient_id: Optional[str] = None,
+    document_type: Optional[DocumentType] = None,
     status: Optional[ProcessingStatus] = None,
     skip: int = 0,
     limit: int = 100,
     db: AsyncSession = Depends(get_db),
 ):
-    docs = await list_documents(db, patient_id=patient_id, status=status, skip=skip, limit=limit)
+    target_pid = None
+    if patient_id:
+        clean_pid = str(patient_id).strip()
+        if clean_pid.isdigit():
+            target_pid = int(clean_pid)
+        else:
+            from backend.database.crud import get_patient_by_mrn
+            p_obj = await get_patient_by_mrn(db, clean_pid)
+            if p_obj:
+                target_pid = p_obj.id
+
+    docs = await list_documents(db, patient_id=target_pid, document_type=document_type, status=status, skip=skip, limit=limit)
     response_items = []
     for d in docs:
         ocr_resp = None

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useParams, Link } from 'react-router-dom';
+import { useParams, useNavigate, Link } from 'react-router-dom';
 import {
   Clock,
   Calendar,
@@ -11,28 +11,45 @@ import {
   ArrowLeft,
   Loader2,
   ExternalLink,
+  User,
+  Sparkles,
 } from 'lucide-react';
-import { getPatientTimeline } from '../services/api';
+import { getPatientTimeline, getPatients } from '../services/api';
 
 export default function PatientTimelinePage() {
   const { id } = useParams();
+  const navigate = useNavigate();
+  const [patients, setPatients] = useState([]);
+  const [activePatientId, setActivePatientId] = useState(id || '');
   const [timelineData, setTimelineData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [categoryFilter, setCategoryFilter] = useState('ALL');
 
   useEffect(() => {
-    const loadTimeline = async () => {
+    const fetchPatientsAndData = async () => {
       try {
-        const data = await getPatientTimeline(id);
-        setTimelineData(data);
+        const pList = await getPatients();
+        setPatients(pList);
+        const targetId = id || (pList.length > 0 ? String(pList[0].id) : '');
+        setActivePatientId(targetId);
+
+        if (targetId) {
+          const data = await getPatientTimeline(targetId);
+          setTimelineData(data);
+        }
       } catch (err) {
-        console.error('Failed to load timeline', err);
+        console.error('Failed to load timeline or patients', err);
       } finally {
         setLoading(false);
       }
     };
-    loadTimeline();
+    fetchPatientsAndData();
   }, [id]);
+
+  const handlePatientSwitch = async (newId) => {
+    setActivePatientId(newId);
+    navigate(`/timeline/${newId}`);
+  };
 
   if (loading) {
     return (
@@ -43,7 +60,13 @@ export default function PatientTimelinePage() {
   }
 
   if (!timelineData) {
-    return <div className="card">Timeline not found for patient.</div>;
+    return (
+      <div className="card" style={{ textAlign: 'center', padding: '40px' }}>
+        <Clock size={36} color="#06b6d4" style={{ margin: '0 auto 12px auto' }} />
+        <h3>No Timeline Events Found</h3>
+        <p style={{ color: 'var(--text-muted)' }}>Select a patient above or upload clinical documents to generate chronological encounters.</p>
+      </div>
+    );
   }
 
   const events = timelineData.timeline.filter((e) => {
@@ -53,25 +76,53 @@ export default function PatientTimelinePage() {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+      {/* Patient Switcher Bar */}
+      <div className="card" style={{ padding: '14px 20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+          <User size={18} color="#38bdf8" />
+          <span style={{ fontWeight: '700', fontSize: '0.9rem', color: '#fff' }}>Patient Clinical Record:</span>
+          <select
+            className="form-input"
+            value={activePatientId}
+            onChange={(e) => handlePatientSwitch(e.target.value)}
+            style={{ width: 'auto', minWidth: '240px', padding: '6px 12px' }}
+          >
+            {patients.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.full_name} — {p.patient_id} ({p.gender})
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div style={{ display: 'flex', gap: '8px' }}>
+          <Link to={`/patients/${activePatientId}`} className="btn btn-secondary btn-sm">
+            <ArrowLeft size={14} /> View Chart
+          </Link>
+          <Link to={`/lab-trends/${activePatientId}`} className="btn btn-secondary btn-sm">
+            Lab Trends
+          </Link>
+          <Link to={`/fhir-export/${activePatientId}`} className="btn btn-secondary btn-sm">
+            FHIR R4
+          </Link>
+        </div>
+      </div>
+
+      {/* Main Timeline Card */}
       <div className="card">
-        <div className="card-header">
-          <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
-            <Link to={`/patients/${id}`} className="btn btn-secondary btn-sm">
-              <ArrowLeft size={16} /> Patient Chart
-            </Link>
-            <div>
-              <h3 className="card-title">
-                <Clock size={22} color="#06b6d4" />
-                Longitudinal Clinical Timeline & Provenance Trail
-              </h3>
-              <p style={{ fontSize: '0.84rem', color: 'var(--text-secondary)', marginTop: '4px' }}>
-                Chronological record for <strong>{timelineData.patient_name}</strong> (MRN: {timelineData.mrn})
-              </p>
-            </div>
+        <div className="card-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px' }}>
+          <div>
+            <h3 className="card-title" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <Clock size={22} color="#06b6d4" />
+              Longitudinal Clinical Timeline & Provenance Trail
+            </h3>
+            <p style={{ fontSize: '0.84rem', color: 'var(--text-secondary)', marginTop: '4px' }}>
+              Chronological clinical encounters, orders, labs, and discharges for <strong>{timelineData.patient_name}</strong> (MRN: {timelineData.mrn})
+            </p>
           </div>
 
           {/* Filter Pills */}
-          <div style={{ display: 'flex', gap: '6px' }}>
+          <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
             {['ALL', 'ENCOUNTER', 'PRESCRIPTION', 'LABORATORY', 'PROCEDURE', 'IMAGING'].map((cat) => (
               <button
                 key={cat}
@@ -100,37 +151,47 @@ export default function PatientTimelinePage() {
                         {ev.category}
                       </span>
                     </div>
-                    <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '2px' }}>
-                      Facility: {ev.facility} {ev.provider ? `| Attending: ${ev.provider}` : ''}
+                    <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)', marginTop: '4px' }}>
+                      <Calendar size={13} style={{ display: 'inline', marginRight: '4px' }} />
+                      {new Date(ev.date).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' })}
                     </div>
                   </div>
 
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                    <span style={{ fontSize: '0.8rem', color: '#38bdf8', fontWeight: '600' }}>
-                      {new Date(ev.timestamp).toLocaleString()}
-                    </span>
-                    {ev.document_id && (
-                      <Link
-                        to={`/documents/${ev.document_id}`}
-                        className="btn btn-secondary btn-sm"
-                        style={{ fontSize: '0.72rem', padding: '3px 8px' }}
-                      >
-                        <FileText size={12} /> Source Doc <ExternalLink size={10} />
-                      </Link>
-                    )}
-                  </div>
+                  {ev.document_id && (
+                    <Link to={`/documents/${ev.document_id}`} className="btn btn-secondary btn-sm" style={{ fontSize: '0.72rem' }}>
+                      <FileText size={12} /> Source Doc
+                    </Link>
+                  )}
                 </div>
 
-                <p style={{ fontSize: '0.88rem', color: 'var(--text-secondary)', lineHeight: '1.5' }}>
-                  {ev.description}
+                <p style={{ color: 'var(--text-secondary)', fontSize: '0.88rem', margin: '8px 0' }}>
+                  {ev.summary}
                 </p>
+
+                {/* Structured Details */}
+                {ev.details && Object.keys(ev.details).length > 0 && (
+                  <div style={{ padding: '10px', background: 'rgba(0,0,0,0.3)', borderRadius: 'var(--radius-md)', marginTop: '8px', fontSize: '0.82rem' }}>
+                    {ev.details.medications && (
+                      <div><strong>Medications:</strong> {ev.details.medications.join(', ')}</div>
+                    )}
+                    {ev.details.observations_count !== undefined && (
+                      <div><strong>Analytes Measured:</strong> {ev.details.observations_count} laboratory tests</div>
+                    )}
+                    {ev.details.facility && (
+                      <div><strong>Facility:</strong> {ev.details.facility}</div>
+                    )}
+                    {ev.details.discharge_condition && (
+                      <div><strong>Discharge Condition:</strong> {ev.details.discharge_condition}</div>
+                    )}
+                  </div>
+                )}
               </div>
             </div>
           ))}
 
           {events.length === 0 && (
-            <div style={{ textAlign: 'center', padding: '30px', color: 'var(--text-muted)' }}>
-              No clinical events found matching selected filter.
+            <div style={{ textAlign: 'center', padding: '36px', color: 'var(--text-muted)' }}>
+              No events found matching category '{categoryFilter}'.
             </div>
           )}
         </div>
