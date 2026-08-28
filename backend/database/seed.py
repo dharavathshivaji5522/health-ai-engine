@@ -65,6 +65,61 @@ def generate_sample_pdf(filepath: str, title: str, sections: list, footer_text: 
 def seed_patient_p001(session) -> int:
     """Seeds or backfills Primary Synthetic Demonstration Patient P001 (Eleanor Vance)."""
     patient = session.query(Patient).filter_by(patient_id="P001-EV78").first()
+    if patient:
+        # Backfill rich clinical attributes if missing or empty on existing patient
+        if not patient.allergies or len(patient.allergies) == 0:
+            patient.blood_group = "A+"
+            patient.preferred_language = "English"
+            patient.allergies = [
+                {"substance": "Penicillin", "reaction": "Anaphylaxis / Generalized Urticaria", "severity": "severe", "verification_status": "confirmed", "type": "allergy"},
+                {"substance": "Sulfonamide Antibiotics", "reaction": "Maculopapular Rash", "severity": "moderate", "verification_status": "confirmed", "type": "allergy"},
+            ]
+            patient.past_medical_history = [
+                {"condition": "Gestational Diabetes Mellitus", "diagnosed_year": 2010, "status": "resolved", "notes": "Diet-controlled during singleton pregnancy; resolved postpartum"},
+                {"condition": "Laparoscopic Appendectomy", "diagnosed_year": 1998, "status": "resolved", "notes": "Uncomplicated surgical appendectomy"},
+            ]
+            patient.immunizations = [
+                {"vaccine_name": "Influenza, seasonal, injectable", "cvx_code": "141", "administered_date": "2025-10-12", "lot_number": "FL-99281", "status": "completed"},
+                {"vaccine_name": "COVID-19 mRNA (Bivalent Booster)", "cvx_code": "229", "administered_date": "2025-09-18", "lot_number": "CV-44810", "status": "completed"},
+                {"vaccine_name": "Tdap (Tetanus, Diphtheria, Pertussis)", "cvx_code": "115", "administered_date": "2022-04-10", "lot_number": "TD-11048", "status": "completed"},
+            ]
+            patient.family_history = [
+                {"relationship": "Father", "condition": "Type 2 Diabetes Mellitus", "onset_age": 52, "status": "deceased (age 78)"},
+                {"relationship": "Mother", "condition": "Essential Hypertension & Osteoarthritis", "onset_age": 58, "status": "living"},
+                {"relationship": "Maternal Grandfather", "condition": "Coronary Artery Disease", "onset_age": 64, "status": "deceased (age 71)"},
+            ]
+            patient.social_history = {
+                "smoking_status": "Former Smoker (0.5 pack/day for 6 years, Quit 2018)",
+                "alcohol_use": "Occasional / Social (1-2 drinks/week)",
+                "exercise": "Moderate Walking (30 min 3x/week)",
+                "occupation": "Administrative Operations Lead",
+            }
+            patient.critical_alerts = [
+                "Severe Penicillin Allergy - High Risk Anaphylaxis",
+                "Fall Risk Precaution during hypertensive episodes",
+            ]
+            patient.emergency_contact_name = "Robert Vance"
+            patient.emergency_contact_relationship = "Spouse"
+            patient.emergency_contact_phone = "+1 (555) 234-5679"
+            patient.primary_physician = "Dr. Marcus Brody, MD"
+            patient.care_facility = "Metropolitan General Hospital & Clinics"
+            patient.next_followup_date = "2026-11-15 - Comprehensive Metabolic & Diabetes Review"
+            patient.vital_signs_summary = {
+                "blood_pressure": "128/82 mmHg",
+                "heart_rate": "72 bpm",
+                "temperature": "98.6 °F (37.0 °C)",
+                "respiratory_rate": "16 breaths/min",
+                "height": "168 cm (5 ft 6 in)",
+                "weight": "74.5 kg (164.2 lbs)",
+                "bmi": "26.4 kg/m² (Overweight)",
+                "oxygen_saturation": "98% on room air",
+                "fasting_glucose": "142 mg/dL",
+                "hba1c": "7.2%",
+                "last_recorded": "2025-12-12",
+            }
+            session.commit()
+        return patient.id
+
     if not patient:
         print("Seeding Synthetic Patient P001 (Eleanor Vance)...")
         patient = Patient(
@@ -439,6 +494,58 @@ def seed_patient_p001(session) -> int:
 def seed_patient_p002(session) -> int:
     """Seeds or backfills Secondary Synthetic Demonstration Patient P002 (Marcus Chen - Respiratory / Allergy)."""
     patient = session.query(Patient).filter_by(patient_id="P002-MC82").first()
+    if patient:
+        if not patient.allergies or len(patient.allergies) == 0:
+            patient.blood_group = "O+"
+            patient.preferred_language = "English"
+            patient.allergies = [
+                {"substance": "Peanuts & Tree Nuts", "reaction": "Anaphylaxis / Severe Airway Angioedema", "severity": "severe", "verification_status": "confirmed", "type": "allergy"},
+                {"substance": "Aspirin (NSAIDs)", "reaction": "Bronchospasm & Rhinorrhea", "severity": "moderate", "verification_status": "confirmed", "type": "allergy"},
+            ]
+            patient.past_medical_history = [
+                {"condition": "Childhood Bronchial Asthma", "diagnosed_year": 1990, "status": "active", "notes": "Mild persistent asthma triggered by viral infections and cold air"},
+                {"condition": "Right Clavicle Fracture", "diagnosed_year": 2005, "status": "resolved", "notes": "Conservative management with figure-of-8 brace"},
+            ]
+            patient.immunizations = [
+                {"vaccine_name": "Influenza seasonal", "cvx_code": "141", "administered_date": "2025-10-05", "lot_number": "FL-88120", "status": "completed"},
+                {"vaccine_name": "Pneumococcal Conjugate (PCV20)", "cvx_code": "216", "administered_date": "2024-11-12", "lot_number": "PN-10492", "status": "completed"},
+            ]
+            patient.family_history = [
+                {"relationship": "Mother", "condition": "Bronchial Asthma & Atopic Dermatitis", "onset_age": 28, "status": "living"},
+                {"relationship": "Paternal Uncle", "condition": "Colorectal Carcinoma", "onset_age": 59, "status": "deceased"},
+            ]
+            patient.social_history = {
+                "smoking_status": "Never Smoker",
+                "alcohol_use": "Rare / Social (1 glass wine/month)",
+                "exercise": "Running 5km 3x/week",
+                "occupation": "Software Engineering Architect",
+            }
+            patient.critical_alerts = [
+                "Severe Peanut & Tree Nut Allergy - Epinephrine Auto-Injector Required",
+                "Aspirin-Exacerbated Respiratory Disease (AERD) Precautions",
+            ]
+            patient.emergency_contact_name = "Sarah Chen"
+            patient.emergency_contact_relationship = "Spouse"
+            patient.emergency_contact_phone = "+1 (555) 789-1024"
+            patient.primary_physician = "Dr. Rachel Adams, MD (Pulmonology)"
+            patient.care_facility = "Lakeside Academic Medical Center"
+            patient.next_followup_date = "2026-10-20 - Annual Pulmonary Function & Asthma Review"
+            patient.vital_signs_summary = {
+                "blood_pressure": "118/76 mmHg",
+                "heart_rate": "68 bpm",
+                "temperature": "98.4 °F (36.9 °C)",
+                "respiratory_rate": "14 breaths/min",
+                "height": "178 cm (5 ft 10 in)",
+                "weight": "78.0 kg (172 lbs)",
+                "bmi": "24.6 kg/m² (Normal)",
+                "oxygen_saturation": "99% on room air",
+                "fasting_glucose": "92 mg/dL",
+                "hba1c": "5.4%",
+                "last_recorded": "2026-01-10",
+            }
+            session.commit()
+        return patient.id
+
     if not patient:
         print("Seeding Synthetic Patient P002 (Marcus Chen)...")
         patient = Patient(
@@ -717,6 +824,58 @@ def seed_patient_p002(session) -> int:
 def seed_patient_p003(session) -> int:
     """Seeds or backfills Tertiary Synthetic Demonstration Patient P003 (Evelyn Reed - Cardiology / Geriatric)."""
     patient = session.query(Patient).filter_by(patient_id="P003-ER65").first()
+    if patient:
+        if not patient.allergies or len(patient.allergies) == 0:
+            patient.blood_group = "B+"
+            patient.preferred_language = "English"
+            patient.allergies = [
+                {"substance": "Iodinated Radiocontrast Media", "reaction": "Severe Hypotension & Generalized Angioedema", "severity": "severe", "verification_status": "confirmed", "type": "allergy"},
+            ]
+            patient.past_medical_history = [
+                {"condition": "Paroxysmal Atrial Fibrillation", "diagnosed_year": 2019, "status": "active", "notes": "On direct oral anticoagulant (DOAC) therapy for stroke prevention"},
+                {"condition": "Postmenopausal Osteoporosis", "diagnosed_year": 2021, "status": "active", "notes": "DEXA lumbar spine T-score -2.8; compliant with Calcium & Vitamin D3"},
+            ]
+            patient.immunizations = [
+                {"vaccine_name": "Herpes Zoster (Shingrix Dose 1)", "cvx_code": "187", "administered_date": "2025-06-14", "lot_number": "HZ-39101", "status": "completed"},
+                {"vaccine_name": "Herpes Zoster (Shingrix Dose 2)", "cvx_code": "187", "administered_date": "2025-08-20", "lot_number": "HZ-40291", "status": "completed"},
+                {"vaccine_name": "Influenza seasonal", "cvx_code": "141", "administered_date": "2025-10-18", "lot_number": "FL-99310", "status": "completed"},
+            ]
+            patient.family_history = [
+                {"relationship": "Father", "condition": "Acute Myocardial Infarction", "onset_age": 60, "status": "deceased (age 72)"},
+                {"relationship": "Sister", "condition": "Osteopenia & Hip Fracture", "onset_age": 55, "status": "living"},
+            ]
+            patient.social_history = {
+                "smoking_status": "Never Smoker",
+                "alcohol_use": "Occasional (1 glass wine/week)",
+                "exercise": "Low-impact water aerobics 2x/week",
+                "occupation": "Retired High School Principal",
+            }
+            patient.critical_alerts = [
+                "Anticoagulated with Apixaban - High Bleeding Risk Alert",
+                "Severe Iodinated Contrast Media Allergy - Pre-medication Protocol Required",
+            ]
+            patient.emergency_contact_name = "David Reed"
+            patient.emergency_contact_relationship = "Son"
+            patient.emergency_contact_phone = "+1 (555) 912-3457"
+            patient.primary_physician = "Dr. Gregory Vance, MD (Cardiology)"
+            patient.care_facility = "Heart & Vascular Institute of Illinois"
+            patient.next_followup_date = "2026-09-14 - Semi-annual Cardiology & Echocardiogram Follow-up"
+            patient.vital_signs_summary = {
+                "blood_pressure": "134/86 mmHg",
+                "heart_rate": "64 bpm (Irregularly Irregular)",
+                "temperature": "98.7 °F (37.1 °C)",
+                "respiratory_rate": "15 breaths/min",
+                "height": "162 cm (5 ft 4 in)",
+                "weight": "68.0 kg (150 lbs)",
+                "bmi": "25.9 kg/m² (Overweight)",
+                "oxygen_saturation": "97% on room air",
+                "fasting_glucose": "104 mg/dL",
+                "hba1c": "5.8%",
+                "last_recorded": "2026-01-22",
+            }
+            session.commit()
+        return patient.id
+
     if not patient:
         print("Seeding Synthetic Patient P003 (Evelyn Reed)...")
         patient = Patient(
