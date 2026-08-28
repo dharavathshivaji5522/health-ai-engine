@@ -13,17 +13,18 @@ ENV/
 .env
 !.env.example
 
-# Databases & Data
+# Databases & Runtime Data
 *.db
 *.sqlite3
-data/raw/*
-!data/raw/.gitkeep
 data/processed/*
 !data/processed/.gitkeep
 data/ocr/*
 !data/ocr/.gitkeep
-data/synthetic/*
-!data/synthetic/.gitkeep
+data/raw/*
+!data/raw/.gitkeep
+!data/raw/prescription_p001.pdf
+!data/raw/lab_report_p001.pdf
+!data/raw/discharge_summary_p001.pdf
 
 # Testing & Coverage
 .pytest_cache/

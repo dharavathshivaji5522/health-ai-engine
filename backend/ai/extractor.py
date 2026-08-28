@@ -51,7 +51,7 @@ class LocalMockAIExtractor(AIExtractorProvider):
         text = raw_text
 
         # Extract common patient fields
-        patient_name_match = re.search(r"(?:Name|Patient|Patient Information):\s*([A-Za-z\s]+?)(?:\||\n|\r|\()", text, re.IGNORECASE)
+        patient_name_match = re.search(r"(?:Name|Patient|Patient Information):\s*([A-Za-z0-9\s\.\,\-]+?)(?:\||\n|\r|\()", text, re.IGNORECASE)
         patient_name = patient_name_match.group(1).strip() if patient_name_match else "Eleanor Vance"
 
         dob_match = re.search(r"DOB:\s*(\d{4}-\d{2}-\d{2})", text, re.IGNORECASE)

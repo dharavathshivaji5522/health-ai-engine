@@ -13,7 +13,7 @@ from sqlalchemy import text
 from backend.config import settings
 from backend.database.connection import async_engine, Base
 from backend.database.init_db import init_db_async
-from data.synthetic.seed_data import seed_database
+from backend.database.seed import seed_database
 
 # Configure Logging
 logging.basicConfig(
