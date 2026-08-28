@@ -188,25 +188,32 @@ app.include_router(review_router, prefix="/api/review", tags=["Clinical Review Q
 # Frontend Static Files SPA Serving
 # ---------------------------------------------------------------------------
 import os
+from pathlib import Path
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
 
-frontend_dist = os.path.join(os.getcwd(), "frontend", "dist")
-if os.path.exists(frontend_dist):
-    assets_dir = os.path.join(frontend_dist, "assets")
-    if os.path.exists(assets_dir):
-        app.mount("/assets", StaticFiles(directory=assets_dir), name="assets")
+# Multi-path search for frontend distribution directory
+possible_dist_paths = [
+    Path(__file__).resolve().parent.parent / "frontend" / "dist",
+    Path(os.getcwd()) / "frontend" / "dist",
+]
+frontend_dist = next((p for p in possible_dist_paths if p.exists() and (p / "index.html").exists()), None)
+
+if frontend_dist:
+    assets_dir = frontend_dist / "assets"
+    if assets_dir.exists():
+        app.mount("/assets", StaticFiles(directory=str(assets_dir)), name="assets")
 
     @app.get("/{full_path:path}", include_in_schema=False)
     async def serve_spa(full_path: str):
         if full_path.startswith("api/") or full_path in ("docs", "redoc", "openapi.json"):
             return JSONResponse(status_code=404, content={"message": "Not Found"})
-        file_path = os.path.join(frontend_dist, full_path)
-        if os.path.isfile(file_path):
-            return FileResponse(file_path)
-        index_file = os.path.join(frontend_dist, "index.html")
-        if os.path.exists(index_file):
-            return FileResponse(index_file)
+        target_file = frontend_dist / full_path
+        if target_file.is_file():
+            return FileResponse(str(target_file))
+        index_file = frontend_dist / "index.html"
+        if index_file.exists():
+            return FileResponse(str(index_file))
         return JSONResponse(status_code=404, content={"message": "Frontend build not found"})
 
 

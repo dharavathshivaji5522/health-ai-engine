@@ -3,7 +3,7 @@ services:
     name: health-ai-engine
     env: docker
     dockerfilePath: ./Dockerfile
-    plan: standard
+    plan: free
     healthCheckPath: /api/health
     envVars:
       - key: APP_ENV
@@ -27,4 +27,4 @@ databases:
   - name: health-ai-postgres-db
     databaseName: health_ai_engine
     user: health_user
-    plan: standard
+    plan: free

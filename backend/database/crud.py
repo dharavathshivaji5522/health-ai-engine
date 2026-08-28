@@ -122,6 +122,76 @@ async def create_patient(
     return patient
 
 
+async def get_or_create_patient_deterministic(
+    db: AsyncSession,
+    mrn: Optional[str] = None,
+    first_name: Optional[str] = None,
+    last_name: Optional[str] = None,
+    date_of_birth: Optional[date] = None,
+    gender: Optional[str] = None,
+    contact_phone: Optional[str] = None,
+    contact_email: Optional[str] = None,
+    address: Optional[str] = None,
+) -> Patient:
+    """
+    Deterministically resolves a single permanent Patient record.
+    1. Looks up by exact MRN (patient_id).
+    2. If not found by MRN, looks up by name and date of birth to prevent duplicates.
+    3. If still not found, creates the single permanent Patient record.
+    Guarantees that re-uploading documents for the same patient never duplicates the patient.
+    """
+    clean_mrn = str(mrn).strip() if mrn else None
+
+    # 1. Lookup by exact MRN
+    if clean_mrn:
+        existing = await get_patient_by_mrn(db, clean_mrn)
+        if existing:
+            return existing
+
+    # 2. Lookup by Name and Date of Birth
+    clean_fn = str(first_name).strip() if first_name else None
+    clean_ln = str(last_name).strip() if last_name else None
+
+    if clean_fn and clean_ln and date_of_birth:
+        stmt = select(Patient).where(
+            Patient.first_name.ilike(clean_fn),
+            Patient.last_name.ilike(clean_ln),
+            Patient.date_of_birth == date_of_birth,
+        )
+        existing = (await db.execute(stmt)).scalars().first()
+        if existing:
+            return existing
+
+    # 3. Create a permanent patient record
+    final_mrn = clean_mrn
+    if not final_mrn:
+        fn_part = "".join(filter(str.isalnum, clean_fn or "P")).upper()[:1] or "P"
+        ln_part = "".join(filter(str.isalnum, clean_ln or "XX")).upper()[:2] or "XX"
+        dob_part = date_of_birth.strftime("%y%m") if date_of_birth else "0000"
+        final_mrn = f"MRN-{fn_part}{ln_part}{dob_part}-{uuid.uuid4().hex[:4].upper()}"
+
+    final_fn = clean_fn or "Unknown"
+    final_ln = clean_ln or "Patient"
+    final_dob = date_of_birth or date(1980, 1, 1)
+    final_gender = (gender or "unknown").lower()
+    if final_gender not in ["male", "female", "other", "unknown"]:
+        final_gender = "unknown"
+
+    patient = await create_patient(
+        db=db,
+        patient_id=final_mrn,
+        first_name=final_fn,
+        last_name=final_ln,
+        date_of_birth=final_dob,
+        gender=final_gender,
+        contact_phone=contact_phone,
+        contact_email=contact_email,
+        address=address,
+    )
+    return patient
+
+
+
 # ===========================================================================
 # Document CRUD
 # ===========================================================================

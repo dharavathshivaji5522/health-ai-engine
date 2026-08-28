@@ -22,6 +22,7 @@ from backend.database.crud import (
     save_validation_result,
     sync_extracted_clinical_entities,
     log_audit_event,
+    get_or_create_patient_deterministic,
 )
 from backend.schemas.document import (
     DocumentUploadResponse,
@@ -206,20 +207,41 @@ async def run_full_pipeline(document_id: str, db: AsyncSession) -> Document:
             review_status=review_stat,
         )
 
-        # 5. Deterministic Patient Linking (if not already set)
+        # 5. Deterministic Patient Linking & Deduplication (if not already set)
         if not doc.patient_id:
-            # Check if MRN or name matches P001 or any patient
-            mrn = extracted_data.get("patient_mrn")
-            if mrn:
-                p = (await db.execute(select(Patient).where(Patient.patient_id == mrn))).scalar_one_or_none()
-                if p:
-                    doc.patient_id = p.id
-            if not doc.patient_id and extracted_data.get("patient_name"):
-                name = extracted_data.get("patient_name", "").strip()
-                if "eleanor" in name.lower() or "vance" in name.lower():
-                    p001 = (await db.execute(select(Patient).where(Patient.patient_id == "P001-EV78"))).scalar_one_or_none()
-                    if p001:
-                        doc.patient_id = p001.id
+            extracted_mrn = extracted_data.get("patient_mrn") or extracted_data.get("patient_id")
+            extracted_name = (extracted_data.get("patient_name") or "").strip()
+            extracted_dob_str = extracted_data.get("patient_dob")
+            extracted_dob = None
+            if extracted_dob_str:
+                try:
+                    from datetime import date
+                    extracted_dob = date.fromisoformat(str(extracted_dob_str)[:10])
+                except Exception:
+                    extracted_dob = None
+
+            fn, ln = "Unknown", "Patient"
+            if extracted_name:
+                name_parts = extracted_name.split()
+                if len(name_parts) == 1:
+                    fn, ln = name_parts[0], "Patient"
+                elif len(name_parts) >= 2:
+                    fn, ln = name_parts[0], " ".join(name_parts[1:])
+
+            if not extracted_mrn and ("eleanor" in extracted_name.lower() or "vance" in extracted_name.lower()):
+                extracted_mrn = "P001-EV78"
+
+            resolved_patient = await get_or_create_patient_deterministic(
+                db=db,
+                mrn=extracted_mrn,
+                first_name=fn if fn != "Unknown" else None,
+                last_name=ln if ln != "Patient" else None,
+                date_of_birth=extracted_dob,
+                gender="female" if "female" in str(extracted_data).lower() else "unknown",
+            )
+            doc.patient_id = resolved_patient.id
+            await db.commit()
+            await db.refresh(doc)
 
         final_status = ProcessingStatus.VERIFIED if review_stat == ReviewStatus.AUTO_VERIFIED else ProcessingStatus.REVIEW_REQUIRED
         await update_document_status(db, doc.id, final_status)

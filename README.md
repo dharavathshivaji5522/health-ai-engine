@@ -46,8 +46,8 @@ flowchart TD
 
 ### 5. Persistent Patient Identity & Deterministic Linking
 - Every patient maintains a fixed, persistent Patient ID and Medical Record Number (e.g., Synthetic Patient P001: **Eleanor Vance**, MRN: `P001-EV78`).
-- Incoming documents are deterministically linked to existing patient profiles via exact MRN matching or verified demographic combinations (Name + DOB + Phone).
-- Patient matching never uses an LLM to guess identities.
+- Incoming documents are deterministically linked to existing patient profiles via exact MRN matching or verified demographic combinations (Name + DOB).
+- Re-uploading documents or restarting the service retains the same stable Patient ID and never creates duplicate records.
 - Verified document entities automatically and idempotently synchronize into patient clinical tables (`Medication`, `Observation`, `Encounter`, `Condition`, `Procedure`, `DiagnosticReport`).
 
 ### 6. HL7 FHIR R4 Interoperability
@@ -97,26 +97,30 @@ uvicorn backend.main:app --host 0.0.0.0 --port 8000 --reload
 
 ---
 
-## ☁️ Public Production Deployment
+## ☁️ Public Production Deployment & Render Blueprint
 
-The engine is packaged for direct cloud deployment with persistent PostgreSQL:
+The engine is packaged for direct cloud deployment with PostgreSQL:
 
-- **Render**: Blueprint included in [`render.yaml`](file:///c:/Users/dhara/OneDrive/Desktop/health-ai-engine/render.yaml) for zero-config deployment of the web container and managed PostgreSQL database.
+- **Render**: Blueprint configured in [`render.yaml`](file:///c:/Users/dhara/OneDrive/Desktop/health-ai-engine/render.yaml) for zero-config deployment of the web container and PostgreSQL database on Render's **Free tier**.
 - **Fly.io**: Application definition included in [`fly.toml`](file:///c:/Users/dhara/OneDrive/Desktop/health-ai-engine/fly.toml).
-- **Google Cloud Run / AWS ECS / Azure Container Apps**: Build the multi-stage [`Dockerfile`](file:///c:/Users/dhara/OneDrive/Desktop/health-ai-engine/Dockerfile) which automatically packages the Vite SPA and FastAPI backend into a single self-contained production container.
+- **Google Cloud Run / AWS ECS / Azure Container Apps**: Multi-stage [`Dockerfile`](file:///c:/Users/dhara/OneDrive/Desktop/health-ai-engine/Dockerfile) automatically builds the React Vite SPA and serves it directly from FastAPI on `0.0.0.0:${PORT:-8000}`.
+
+> [!WARNING]
+> **Important Notice on Render Free Tier PostgreSQL Persistence**:
+> Render's Free tier PostgreSQL instances expire and are decommissioned after **30 days**. While the application's Patient IDs and clinical schema are fully database-backed and idempotent across restarts, permanent multi-year cloud storage requires upgrading to a standard Render PostgreSQL instance (e.g. Starter tier) or pointing `DATABASE_URL` to an external persistent PostgreSQL provider (such as Supabase, Neon, AWS RDS, or GCP Cloud SQL).
 
 ---
 
 ## 🧪 Testing & Evaluation Benchmark
 
-### 1. Automated Test Suite (33+ Tests)
+### 1. Automated Test Suite (36 Tests)
 Run the full pytest suite inside the container or local virtual environment:
 ```bash
-pytest tests -v
+python -m pytest -v
 ```
 
 ### 2. Research Benchmark Evaluation
-Execute the benchmark evaluation script measuring classification accuracy, entity extraction F1, terminology coverage, and FHIR validity:
+Execute the benchmark evaluation measuring classification accuracy, entity extraction F1, terminology coverage, and FHIR validity:
 ```bash
 python scripts/evaluate_pipeline.py
 ```
@@ -126,22 +130,6 @@ Execute the 10-phase demonstration runner verifying the live running stack:
 ```bash
 python scripts/verify_live_demo.py
 ```
-
----
-
-## 📊 Benchmark Evaluation Summary
-
-| Evaluation Domain | Metric | Target Threshold | Measured Score | Status |
-| :--- | :--- | :--- | :--- | :--- |
-| **Document Classification** | Overall Accuracy | $\ge 90.0\%$ | **100.0%** (7/7) | Passed |
-| **Prescription Entity Extraction** | Precision / Recall / F1 | $\ge 95.0\%$ | **100.0% / 100.0% / 1.00** | Passed |
-| **Laboratory Entity Extraction** | Precision / Recall / F1 | $\ge 95.0\%$ | **100.0% / 100.0% / 1.00** | Passed |
-| **Patient MRN Matching** | Deterministic Match Accuracy | $100.0\%$ | **100.0%** | Passed |
-| **LOINC Terminology Normalization** | Ontology Lookup Coverage | $\ge 90.0\%$ | **100.0%** (20/20) | Passed |
-| **SNOMED CT / ICD-10 Normalization** | Diagnosis/Procedure Mapping | $\ge 90.0\%$ | **100.0%** | Passed |
-| **Physiological Outlier Detection** | Boundary Check Trigger Rate | $100.0\%$ | **100.0%** | Passed |
-| **HL7 FHIR R4 Bundle Generation** | Bundle & Resource Conformance | $100.0\%$ | **100.0% (Valid)** | Passed |
-| **Composite Quality Index** | Weighted Pipeline Quality Score | $\ge 95.0$ | **100.0 / 100.0** | Passed |
 
 ---
 

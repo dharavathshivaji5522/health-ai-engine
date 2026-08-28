@@ -27,11 +27,14 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 COPY requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
 
-# Copy application backend, tests, scripts, and synthetic data
+# Copy application backend, tests, scripts, configuration, and synthetic data
 COPY backend/ ./backend/
 COPY data/ ./data/
 COPY scripts/ ./scripts/
 COPY tests/ ./tests/
+COPY pytest.ini ./
+COPY conftest.py ./
+COPY pyproject.toml ./
 COPY README.md ./
 
 # Copy built frontend distribution to static directory
@@ -43,5 +46,6 @@ EXPOSE 8000
 ENV PYTHONUNBUFFERED=1
 ENV HOST=0.0.0.0
 ENV PORT=8000
+ENV PYTHONPATH=/app
 
 CMD ["sh", "-c", "uvicorn backend.main:app --host 0.0.0.0 --port ${PORT:-8000}"]
