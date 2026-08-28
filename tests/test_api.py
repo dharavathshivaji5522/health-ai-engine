@@ -28,7 +28,6 @@ async def setup_app_db():
     await init_db_async()
     seed_database()
     yield
-    await async_engine.dispose()
 
 
 @pytest.mark.asyncio
@@ -280,5 +279,60 @@ async def test_exact_target_document_lookup_and_stages():
         res_get_after = await client.get(f"/api/documents/{uploaded_id}")
         assert res_get_after.status_code == 200
         assert res_get_after.json()["processing_status"] in ["VERIFIED", "REVIEW_REQUIRED"]
+
+
+@pytest.mark.asyncio
+async def test_enriched_patient_endpoints():
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        # 1. Test GET /api/patients/ contains enriched summary fields
+        res_list = await client.get("/api/patients/")
+        assert res_list.status_code == 200
+        patients = res_list.json()
+        assert len(patients) >= 1
+        p001_sum = next(p for p in patients if p["patient_id"] == "P001-EV78")
+        assert p001_sum["blood_group"] == "A+"
+        assert p001_sum["preferred_language"] == "English"
+        assert p001_sum["primary_physician"] == "Dr. Marcus Brody, MD"
+        assert len(p001_sum["critical_alerts"]) >= 1
+
+        patient_id = p001_sum["id"]
+
+        # 2. Test GET /api/patients/{id} contains full demographic & clinical fields
+        res_detail = await client.get(f"/api/patients/{patient_id}")
+        assert res_detail.status_code == 200
+        p_detail = res_detail.json()
+        assert p_detail["emergency_contact_name"] == "Robert Vance"
+        assert p_detail["emergency_contact_relationship"] == "Spouse"
+        assert p_detail["emergency_contact_phone"] == "+1 (555) 234-5679"
+        assert len(p_detail["allergies"]) >= 2
+        assert len(p_detail["past_medical_history"]) >= 2
+        assert len(p_detail["immunizations"]) >= 3
+        assert len(p_detail["family_history"]) >= 3
+        assert "smoking_status" in p_detail["social_history"]
+        assert "blood_pressure" in p_detail["vital_signs_summary"]
+
+        # 3. Test GET /api/patients/{id}/clinical-profile
+        res_prof = await client.get(f"/api/patients/{patient_id}/clinical-profile")
+        assert res_prof.status_code == 200
+        prof_data = res_prof.json()
+        assert prof_data["patient_id"] == "P001-EV78"
+        assert len(prof_data["allergies"]) >= 2
+        assert "blood_pressure" in prof_data["vital_signs"]
+
+        # 4. Test GET /api/patients/{id}/conditions
+        res_cond = await client.get(f"/api/patients/{patient_id}/conditions")
+        assert res_cond.status_code == 200
+        conds = res_cond.json()
+        assert isinstance(conds, list)
+        assert len(conds) >= 1
+
+        # 5. Test GET /api/patients/{id}/procedures
+        res_proc = await client.get(f"/api/patients/{patient_id}/procedures")
+        assert res_proc.status_code == 200
+        procs = res_proc.json()
+        assert isinstance(procs, list)
+        assert len(procs) >= 1
+
 
 

@@ -25,6 +25,7 @@ data/raw/*
 !data/raw/prescription_p001.pdf
 !data/raw/lab_report_p001.pdf
 !data/raw/discharge_summary_p001.pdf
+data/synthetic/*.pdf
 
 # Testing & Coverage
 .pytest_cache/

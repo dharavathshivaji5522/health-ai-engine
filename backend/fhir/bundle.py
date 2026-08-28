@@ -9,6 +9,10 @@ from backend.fhir.observation import build_fhir_observation
 from backend.fhir.medication_request import build_fhir_medication_request
 from backend.fhir.diagnostic_report import build_fhir_diagnostic_report
 from backend.fhir.coverage import build_fhir_coverage
+from backend.fhir.condition import build_fhir_condition
+from backend.fhir.procedure import build_fhir_procedure
+from backend.fhir.allergy import build_fhir_allergy
+from backend.fhir.immunization import build_fhir_immunization
 
 
 def build_fhir_patient_bundle(patient: Patient) -> Dict[str, Any]:
@@ -26,48 +30,85 @@ def build_fhir_patient_bundle(patient: Patient) -> Dict[str, Any]:
     })
 
     # 2. Encounters
-    for enc in patient.encounters:
+    for enc in getattr(patient, "encounters", []):
         enc_res = build_fhir_encounter(enc, patient)
         entries.append({
             "fullUrl": f"urn:uuid:{uuid.uuid4()}",
             "resource": enc_res,
         })
 
-    # 3. Medications -> MedicationRequest
-    for med in patient.medications:
+    # 3. Conditions
+    for cond in getattr(patient, "conditions", []):
+        cond_res = build_fhir_condition(cond, patient)
+        entries.append({
+            "fullUrl": f"urn:uuid:{uuid.uuid4()}",
+            "resource": cond_res,
+        })
+
+    # 4. Medications -> MedicationRequest
+    for med in getattr(patient, "medications", []):
         med_res = build_fhir_medication_request(med, patient)
         entries.append({
             "fullUrl": f"urn:uuid:{uuid.uuid4()}",
             "resource": med_res,
         })
 
-    # 4. Observations -> Observation
-    for obs in patient.observations:
+    # 5. Observations -> Observation
+    for obs in getattr(patient, "observations", []):
         obs_res = build_fhir_observation(obs, patient)
         entries.append({
             "fullUrl": f"urn:uuid:{uuid.uuid4()}",
             "resource": obs_res,
         })
 
-    # 5. Diagnostic Reports -> DiagnosticReport
-    for rep in patient.diagnostic_reports:
+    # 6. Procedures
+    for proc in getattr(patient, "procedures", []):
+        proc_res = build_fhir_procedure(proc, patient)
+        entries.append({
+            "fullUrl": f"urn:uuid:{uuid.uuid4()}",
+            "resource": proc_res,
+        })
+
+    # 7. Allergies -> AllergyIntolerance
+    allergies = getattr(patient, "allergies", [])
+    if allergies:
+        for allergy_item in allergies:
+            allergy_res = build_fhir_allergy(allergy_item, patient)
+            entries.append({
+                "fullUrl": f"urn:uuid:{uuid.uuid4()}",
+                "resource": allergy_res,
+            })
+
+    # 8. Immunizations -> Immunization
+    immunizations = getattr(patient, "immunizations", [])
+    if immunizations:
+        for imm_item in immunizations:
+            imm_res = build_fhir_immunization(imm_item, patient)
+            entries.append({
+                "fullUrl": f"urn:uuid:{uuid.uuid4()}",
+                "resource": imm_res,
+            })
+
+    # 9. Diagnostic Reports -> DiagnosticReport
+    for rep in getattr(patient, "diagnostic_reports", []):
         rep_res = build_fhir_diagnostic_report(rep, patient)
         entries.append({
             "fullUrl": f"urn:uuid:{uuid.uuid4()}",
             "resource": rep_res,
         })
 
-    # 6. Insurance -> Coverage
-    for ins in patient.insurance_policies:
+    # 10. Insurance -> Coverage
+    for ins in getattr(patient, "insurance_policies", []):
         cov_res = build_fhir_coverage(ins, patient)
         entries.append({
             "fullUrl": f"urn:uuid:{uuid.uuid4()}",
             "resource": cov_res,
         })
 
+    patient_id_val = getattr(patient, "patient_id", "P001")
     bundle: Dict[str, Any] = {
         "resourceType": "Bundle",
-        "id": f"bundle-{patient.patient_id}-{uuid.uuid4().hex[:8]}",
+        "id": f"bundle-{patient_id_val}-{uuid.uuid4().hex[:8]}",
         "meta": {
             "lastUpdated": datetime.now(UTC).isoformat(),
             "profile": ["http://hl7.org/fhir/StructureDefinition/Bundle"],

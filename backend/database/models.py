@@ -77,6 +77,30 @@ class Patient(Base):
     contact_phone: Mapped[Optional[str]] = mapped_column(String(32), nullable=True)
     contact_email: Mapped[Optional[str]] = mapped_column(String(128), nullable=True)
     address: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+
+    # Extended Demographics
+    blood_group: Mapped[Optional[str]] = mapped_column(String(16), nullable=True)  # e.g., "A+", "O-", "B+"
+    preferred_language: Mapped[Optional[str]] = mapped_column(String(64), default="English", nullable=True)
+
+    # Clinical Profile & Medical History
+    allergies: Mapped[Optional[List[dict]]] = mapped_column(JSON, default=list, nullable=True)
+    past_medical_history: Mapped[Optional[List[dict]]] = mapped_column(JSON, default=list, nullable=True)
+    immunizations: Mapped[Optional[List[dict]]] = mapped_column(JSON, default=list, nullable=True)
+    family_history: Mapped[Optional[List[dict]]] = mapped_column(JSON, default=list, nullable=True)
+    social_history: Mapped[Optional[dict]] = mapped_column(JSON, default=dict, nullable=True)
+    critical_alerts: Mapped[Optional[List[str]]] = mapped_column(JSON, default=list, nullable=True)
+
+    # Care Information & Emergency Contact
+    emergency_contact_name: Mapped[Optional[str]] = mapped_column(String(128), nullable=True)
+    emergency_contact_relationship: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    emergency_contact_phone: Mapped[Optional[str]] = mapped_column(String(32), nullable=True)
+    primary_physician: Mapped[Optional[str]] = mapped_column(String(128), nullable=True)
+    care_facility: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    next_followup_date: Mapped[Optional[str]] = mapped_column(String(128), nullable=True)
+
+    # Vital Signs & Baseline Clinical Measurements
+    vital_signs_summary: Mapped[Optional[dict]] = mapped_column(JSON, default=dict, nullable=True)
+
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now, onupdate=utc_now, nullable=False)
 

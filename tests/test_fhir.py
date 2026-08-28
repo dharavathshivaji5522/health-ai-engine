@@ -75,3 +75,74 @@ def test_fhir_bundle_generation():
     assert "MedicationRequest" in resource_types
     assert "Observation" in resource_types
     assert "Coverage" in resource_types
+
+
+def test_fhir_bundle_generation_with_enriched_clinical_profile():
+    from backend.database.models import Condition, Procedure
+    patient = Patient(
+        id=1,
+        patient_id="P001-EV78",
+        first_name="Eleanor",
+        last_name="Vance",
+        date_of_birth=date(1978, 4, 12),
+        gender="female",
+        contact_phone="+1 555-234-8910",
+        address="742 Evergreen Terrace",
+        blood_group="A+",
+        preferred_language="English",
+        emergency_contact_name="Robert Vance",
+        emergency_contact_relationship="Spouse",
+        emergency_contact_phone="+1 555-234-5679",
+        allergies=[
+            {"substance": "Penicillin", "reaction": "Anaphylaxis", "severity": "severe", "verification_status": "confirmed"}
+        ],
+        immunizations=[
+            {"vaccine_name": "Influenza seasonal", "cvx_code": "141", "administered_date": "2025-10-12", "status": "completed"}
+        ],
+        conditions=[
+            Condition(
+                id=1,
+                patient_id=1,
+                condition_name="Type 2 Diabetes Mellitus",
+                icd10_code="E11.9",
+                snomed_code="44054006",
+                clinical_status="active",
+                onset_date=date(2022, 5, 10),
+            )
+        ],
+        procedures=[
+            Procedure(
+                id=1,
+                patient_id=1,
+                procedure_name="Hemoglobin A1c Assay",
+                snomed_code="43396009",
+                procedure_date=date(2025, 10, 14),
+                outcome="Completed without complications",
+            )
+        ],
+        encounters=[],
+        medications=[],
+        observations=[],
+        diagnostic_reports=[],
+        insurance_policies=[],
+        claims=[],
+    )
+
+    bundle = build_fhir_patient_bundle(patient)
+
+    assert bundle["resourceType"] == "Bundle"
+    assert bundle["type"] == "collection"
+
+    resource_types = [e["resource"]["resourceType"] for e in bundle["entry"]]
+    assert "Patient" in resource_types
+    assert "Condition" in resource_types
+    assert "Procedure" in resource_types
+    assert "AllergyIntolerance" in resource_types
+    assert "Immunization" in resource_types
+
+    # Validate patient resource fields
+    patient_res = next(e["resource"] for e in bundle["entry"] if e["resource"]["resourceType"] == "Patient")
+    assert patient_res["communication"][0]["language"]["text"] == "English"
+    assert patient_res["contact"][0]["name"]["text"] == "Robert Vance"
+    assert patient_res["extension"][0]["valueString"] == "A+"
+

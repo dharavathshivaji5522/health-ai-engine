@@ -31,7 +31,6 @@ async def setup_app_db():
     await init_db_async()
     seed_database()
     yield
-    await async_engine.dispose()
 
 
 @pytest.mark.asyncio

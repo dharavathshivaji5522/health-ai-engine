@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { Users, Search, Activity, ArrowRight, Sparkles } from 'lucide-react';
+import { Users, Search, Activity, ArrowRight, Sparkles, Droplet, ShieldAlert } from 'lucide-react';
 import { getPatients } from '../services/api';
 
 export default function PatientListPage() {
@@ -39,7 +39,7 @@ export default function PatientListPage() {
               Patient Records Registry
             </h3>
             <p style={{ fontSize: '0.84rem', color: 'var(--text-secondary)', marginTop: '4px' }}>
-              Structured longitudinal patient records linked deterministically across all healthcare documents and encounters.
+              Structured longitudinal patient records linked deterministically across all healthcare documents and clinical encounters.
             </p>
           </div>
         </div>
@@ -58,11 +58,11 @@ export default function PatientListPage() {
           <thead>
             <tr>
               <th>Patient MRN</th>
-              <th>Full Name</th>
-              <th>DOB / Gender</th>
+              <th>Full Name & Demographics</th>
+              <th>Blood Group</th>
               <th>Active Conditions</th>
               <th>Medications</th>
-              <th>Ingested Docs</th>
+              <th>Safety Alerts</th>
               <th>Action</th>
             </tr>
           </thead>
@@ -79,9 +79,18 @@ export default function PatientListPage() {
                     {p.full_name}
                     {p.patient_id.includes('P001') && <Sparkles size={14} color="#38bdf8" />}
                   </div>
+                  <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                    DOB: {p.date_of_birth} ({p.gender}) {p.preferred_language && `• ${p.preferred_language}`}
+                  </div>
                 </td>
                 <td>
-                  {p.date_of_birth} ({p.gender})
+                  {p.blood_group ? (
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '3px', fontWeight: '700', color: '#f87171' }}>
+                      <Droplet size={12} /> {p.blood_group}
+                    </span>
+                  ) : (
+                    <span style={{ color: 'var(--text-muted)' }}>—</span>
+                  )}
                 </td>
                 <td>
                   <span className="badge badge-verified">{p.active_conditions_count} Active</span>
@@ -90,7 +99,25 @@ export default function PatientListPage() {
                   <span className="badge badge-extracted">{p.active_medications_count} Rx</span>
                 </td>
                 <td>
-                  <span className="badge badge-uploaded">{p.total_documents_count} Files</span>
+                  {p.critical_alerts && p.critical_alerts.length > 0 ? (
+                    <span
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '4px',
+                        padding: '2px 6px',
+                        borderRadius: '4px',
+                        background: 'rgba(239, 68, 68, 0.2)',
+                        color: '#f87171',
+                        fontSize: '0.72rem',
+                        fontWeight: '700',
+                      }}
+                    >
+                      <ShieldAlert size={12} /> {p.critical_alerts.length} Alert{p.critical_alerts.length > 1 ? 's' : ''}
+                    </span>
+                  ) : (
+                    <span className="badge badge-stored">None</span>
+                  )}
                 </td>
                 <td>
                   <Link to={`/patients/${p.id}`} className="btn btn-primary btn-sm">
